@@ -1,0 +1,21 @@
+{
+  "name": "vidtsx-full-project",
+  "version": "1.0.0",
+  "private": true,
+  "description": "Full Remotion project for rendering TSX to MP4",
+  "scripts": {
+    "dev": "remotion studio",
+    "render": "remotion render src/index.ts AVCBlue out/video.mp4",
+    "upgrade": "remotion upgrade"
+  },
+  "dependencies": {
+    "react": "18.2.0",
+    "react-dom": "18.2.0",
+    "remotion": "4.0.340"
+  },
+  "devDependencies": {
+    "typescript": "5.4.5",
+    "@types/react": "18.2.66",
+    "@types/react-dom": "18.2.22"
+  }
+}
