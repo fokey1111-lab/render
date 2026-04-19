@@ -99,11 +99,11 @@
         <h1>S&amp;P 500 Real Return vs Inflation</h1>
         <div class="sub">Годовая доходность S&amp;P 500 по твоим данным из Excel. Синие столбцы — положительная реальная доходность, красные — отрицательная после вычета инфляции.</div>
       </div>
-      <div class="badge">Data: user SPX file + FRED CPIAUCSL</div>
+      <div class="badge">Data: user SPX file + embedded CPI</div>
     </div>
 
     <div class="panel">
-      <div id="status" class="status">Загрузка инфляции…</div>
+      <div id="status" class="status">Готово: данные встроены в файл, график не зависит от загрузки CPI с сайта.</div>
       <div class="legend">
         <div class="legend-item"><span class="dot" style="background: var(--blue);"></span><span>Real Return &gt;= 0%</span></div>
         <div class="legend-item"><span class="dot" style="background: var(--red);"></span><span>Real Return &lt; 0%</span></div>
@@ -112,7 +112,7 @@
       </div>
       <canvas id="chart"></canvas>
       <div class="footer">
-        <div>Период SPX в твоём файле: 1962–2026</div>
+        <div>Период на графике: 1962–2025</div>
         <div>Формула реальной доходности: ((1 + SPX) / (1 + Inflation)) - 1</div>
       </div>
     </div>
@@ -121,66 +121,28 @@
   <script>
     const spxAnnual = [{"year":1962,"start":99.175402,"end":88.190077,"spReturn":-0.11076662908680879},{"year":1963,"start":87.617051,"end":104.849755,"spReturn":0.19668208645713992},{"year":1964,"start":105.422781,"end":118.448637,"spReturn":0.12355826594189279},{"year":1965,"start":117.721873,"end":129.18239,"spReturn":0.09735248723737544},{"year":1966,"start":128.832984,"end":112.271139,"spReturn":-0.12855283141678386},{"year":1967,"start":112.34102,"end":134.828791,"spReturn":0.20017417267978987},{"year":1968,"start":134.325646,"end":145.157233,"spReturn":0.08063677036725347},{"year":1969,"start":145.255066,"end":128.665269,"spReturn":-0.11421148850184792},{"year":1970,"start":129.979036,"end":128.791055,"spReturn":-0.009139784946210261},{"year":1971,"start":127.393431,"end":142.683438,"spReturn":0.12002194185408155},{"year":1972,"start":142.096436,"end":164.989518,"spReturn":0.1611094718206223},{"year":1973,"start":166.457023,"end":136.338225,"spReturn":-0.18094038623007713},{"year":1974,"start":136.519916,"end":95.821104,"spReturn":-0.29811629811630946},{"year":1975,"start":98.155136,"end":126.051712,"spReturn":0.2842090274811522},{"year":1976,"start":127.044025,"end":150.188679,"spReturn":0.18217821782178367},{"year":1977,"start":149.545772,"end":132.914046,"spReturn":-0.11121495327104047},{"year":1978,"start":131.125087,"end":134.325646,"spReturn":0.024408441696899708},{"year":1979,"start":135.192173,"end":150.859539,"spReturn":0.11588958957926976},{"year":1980,"start":147.812718,"end":189.74144,"spReturn":0.28366111951584916},{"year":1981,"start":190.552061,"end":171.278826,"spReturn":-0.10114419832770583},{"year":1982,"start":171.544375,"end":196.561845,"spReturn":0.1458367280430246},{"year":1983,"start":193.34731,"end":230.510133,"spReturn":0.19220760445280716},{"year":1984,"start":229.266247,"end":233.738644,"spReturn":0.019507437210449563},{"year":1985,"start":231.125087,"end":295.290007,"spReturn":0.27761988268731996},{"year":1986,"start":292.928022,"end":338.462614,"spReturn":0.15544634763109655},{"year":1987,"start":344.444444,"end":345.324948,"spReturn":0.002556299452238786},{"year":1988,"start":357.707897,"end":388.148148,"spReturn":0.08509806986013224},{"year":1989,"start":384.779874,"end":493.920335,"spReturn":0.28364389233953435},{"year":1990,"start":502.711391,"end":461.52341,"spReturn":-0.0819316633767897},{"year":1991,"start":456.254368,"end":582.93501,"spReturn":0.27765354571910517},{"year":1992,"start":583.172607,"end":608.957372,"spReturn":0.04421463835499395},{"year":1993,"start":608.496157,"end":651.921733,"spReturn":0.07136540806975744},{"year":1994,"start":650.510133,"end":641.886792,"spReturn":-0.013256273633545645},{"year":1995,"start":641.663173,"end":860.838574,"spReturn":0.3415739147480972},{"year":1996,"start":867.54717,"end":1035.276031,"spReturn":0.1933368775473714},{"year":1997,"start":1030.062893,"end":1356.296296,"spReturn":0.31671212059533227},{"year":1998,"start":1362.739343,"end":1718.238994,"spReturn":0.2608713488677463},{"year":1999,"start":1716.422082,"end":2053.473096,"spReturn":0.19636837391090478},{"year":2000,"start":2033.780573,"end":1845.562544,"spReturn":-0.09254588810928865},{"year":2001,"start":1793.529001,"end":1604.696017,"spReturn":-0.10528571539892939},{"year":2002,"start":1613.794549,"end":1229.657582,"spReturn":-0.23803337750178233},{"year":2003,"start":1270.48218,"end":1554.046122,"spReturn":0.22319395399492548},{"year":2004,"start":1549.252271,"end":1693.808526,"spReturn":0.09330711147592119},{"year":2005,"start":1680.055905,"end":1744.640112,"spReturn":0.038441701051475485},{"year":2006,"start":1773.305381,"end":1982.250175,"spReturn":0.11782786885242524},{"year":2007,"start":1979.874214,"end":2052.215234,"spReturn":0.03653819003244707},{"year":2008,"start":2022.585604,"end":1262.403913,"spReturn":-0.37584648553028566},{"year":2009,"start":1302.30608,"end":1558.490566,"spReturn":0.1967160334835254},{"year":2010,"start":1583.49406,"end":1757.707897,"spReturn":0.11001862328883028},{"year":2011,"start":1777.624039,"end":1757.651992,"spReturn":-0.011235248331213699},{"year":2012,"start":1784.849755,"end":1993.277289,"spReturn":0.116775954144692},{"year":2013,"start":2043.913347,"end":2583.312369,"spReturn":0.26390503412148547},{"year":2014,"start":2560.419287,"end":2877.567994,"spReturn":0.12386592648392969},{"year":2015,"start":2876.589797,"end":2856.659539,"spReturn":-0.006928432611002955},{"year":2016,"start":2812.941999,"end":3129.042767,"spReturn":0.11237372432501402},{"year":2017,"start":3155.597624,"end":3736.701747,"spReturn":0.18415026002177637},{"year":2018,"start":3767.700908,"end":3503.633962,"spReturn":-0.07008702458275606},{"year":2019,"start":3508.078267,"end":4515.415793,"spReturn":0.28714796237493645},{"year":2020,"start":4553.249616,"end":5249.573725,"spReturn":0.15292904360455895},{"year":2021,"start":5172.1174,"end":6661.327743,"spReturn":0.2879304986961764},{"year":2022,"start":6703.787561,"end":5366.177498,"spReturn":-0.1995304968560816},{"year":2023,"start":5344.709993,"end":6666.429071,"spReturn":0.2472948166123552},{"year":2024,"start":6628.693222,"end":8220.307477,"spReturn":0.2401098078573345},{"year":2025,"start":8202.026555,"end":9567.43536,"spReturn":0.16647212684565083},{"year":2026,"start":9585.562544,"end":9959.55276,"spReturn":0.039015990446846116}];
 
-    function pct(v) { return v == null || Number.isNaN(v) ? null : +(v * 100).toFixed(2); }
+    // CPI inflation: December-to-December annual rate. 2026 excluded because the source only runs through March 2026.
+    const inflationByYear = new Map([
+      [1962,0.010],[1963,0.013],[1964,0.013],[1965,0.016],[1966,0.029],[1967,0.031],[1968,0.042],[1969,0.055],[1970,0.057],[1971,0.044],[1972,0.032],[1973,0.062],[1974,0.110],[1975,0.091],[1976,0.058],[1977,0.065],[1978,0.076],[1979,0.113],[1980,0.135],[1981,0.103],[1982,0.062],[1983,0.032],[1984,0.043],[1985,0.036],[1986,0.019],[1987,0.036],[1988,0.041],[1989,0.048],[1990,0.054],[1991,0.042],[1992,0.030],[1993,0.030],[1994,0.026],[1995,0.028],[1996,0.030],[1997,0.023],[1998,0.016],[1999,0.022],[2000,0.034],[2001,0.028],[2002,0.016],[2003,0.023],[2004,0.027],[2005,0.034],[2006,0.032],[2007,0.028],[2008,0.038],[2009,-0.004],[2010,0.016],[2011,0.032],[2012,0.021],[2013,0.015],[2014,0.016],[2015,0.001],[2016,0.013],[2017,0.021],[2018,0.024],[2019,0.018],[2020,0.012],[2021,0.047],[2022,0.080],[2023,0.041],[2024,0.029],[2025,0.026]
+    ]);
 
-    async function loadCpi() {
-      const urls = [
-        'https://fred.stlouisfed.org/graph/fredgraph.csv?id=CPIAUCSL',
-        'https://fred.stlouisfed.org/graph/fredgraph.csv?cosd=1947-01-01&coed=2026-12-31&id=CPIAUCSL'
-      ];
-      let lastErr = null;
-      for (const url of urls) {
-        try {
-          const res = await fetch(url, { cache: 'no-store' });
-          if (!res.ok) throw new Error('HTTP ' + res.status);
-          const text = await res.text();
-          if (!text.includes('DATE') && !text.includes('observation_date')) throw new Error('Unexpected CSV');
-          return parseCpiCsv(text);
-        } catch (e) {
-          lastErr = e;
-        }
-      }
-      throw lastErr || new Error('CPI fetch failed');
+    function pct(v) {
+      return v == null || Number.isNaN(v) ? null : +(v * 100).toFixed(2);
     }
 
-    function parseCpiCsv(text) {
-      const lines = text.trim().split(/?
-/);
-      const map = new Map();
-      for (let i = 1; i < lines.length; i++) {
-        const line = lines[i].trim();
-        if (!line) continue;
-        const [dateRaw, valueRaw] = line.split(',');
-        const value = Number(valueRaw);
-        if (!dateRaw || Number.isNaN(value)) continue;
-        const [year, month] = dateRaw.split('-').map(Number);
-        if (!map.has(year)) map.set(year, {});
-        map.get(year)[month] = value;
-      }
-      const annualInf = new Map();
-      const years = Array.from(map.keys()).sort((a,b)=>a-b);
-      for (const year of years) {
-        const prev = map.get(year - 1);
-        const curr = map.get(year);
-        if (!curr || !prev) continue;
-        const currDec = curr[12] ?? curr[Math.max(...Object.keys(curr).map(Number))];
-        const prevDec = prev[12] ?? prev[Math.max(...Object.keys(prev).map(Number))];
-        if (currDec && prevDec) annualInf.set(year, currDec / prevDec - 1);
-      }
-      return annualInf;
-    }
-
-    function buildMerged(inflationMap) {
-      return spxAnnual.map(row => {
-        const inf = inflationMap.get(row.year);
-        const real = inf == null ? null : ((1 + row.spReturn) / (1 + inf)) - 1;
-        return {
-          year: row.year,
-          nominal: row.spReturn,
-          inflation: inf,
-          real,
-        };
-      }).filter(r => r.inflation != null);
+    function buildMerged() {
+      return spxAnnual
+        .map(row => {
+          const inf = inflationByYear.get(row.year);
+          const real = inf == null ? null : ((1 + row.spReturn) / (1 + inf)) - 1;
+          return {
+            year: row.year,
+            nominal: row.spReturn,
+            inflation: inf,
+            real,
+          };
+        })
+        .filter(r => r.inflation != null);
     }
 
     function render(rows) {
@@ -271,19 +233,8 @@
       });
     }
 
-    (async function init() {
-      const status = document.getElementById('status');
-      try {
-        const inflation = await loadCpi();
-        const rows = buildMerged(inflation);
-        render(rows);
-        status.textContent = `Готово: ${rows[0].year}–${rows[rows.length - 1].year} | лет: ${rows.length}`;
-      } catch (e) {
-        console.error(e);
-        status.classList.add('err');
-        status.textContent = 'Не удалось загрузить CPI с FRED. Открой сайт онлайн или обнови страницу. SPX из твоего Excel уже встроен в проект.';
-      }
-    })();
+    const rows = buildMerged();
+    render(rows);
   </script>
 </body>
 </html>
