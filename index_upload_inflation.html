@@ -1,0 +1,316 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>S&P 500 Real Return vs Inflation</title>
+  <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.3"></script>
+  <script src="https://cdn.jsdelivr.net/npm/xlsx@0.18.5/dist/xlsx.full.min.js"></script>
+  <style>
+    :root {
+      --bg: #ffffff;
+      --text: #0f172a;
+      --muted: #64748b;
+      --grid: rgba(15, 23, 42, 0.10);
+      --border: #dbe3ee;
+      --blue: #4a78c2;
+      --red: #d64b4b;
+      --green: #86b44a;
+      --gold: #d5a73a;
+      --btn: #0f172a;
+      --btnText: #ffffff;
+    }
+    * { box-sizing: border-box; }
+    body { margin: 0; font-family: Arial, Helvetica, sans-serif; background: var(--bg); color: var(--text); }
+    .wrap { max-width: 1380px; margin: 0 auto; padding: 18px 20px 28px; }
+    .top { display:flex; justify-content:space-between; gap:12px; align-items:flex-start; flex-wrap:wrap; margin-bottom:12px; }
+    h1 { margin:0; font-size:28px; line-height:1.15; font-weight:700; letter-spacing:0.2px; }
+    .sub { margin-top:6px; color:var(--muted); font-size:14px; }
+    .badge { border:1px solid var(--border); border-radius:999px; padding:10px 14px; font-size:13px; color:var(--muted); white-space:nowrap; }
+    .panel { border:1px solid var(--border); border-radius:16px; padding:14px; box-shadow:0 2px 10px rgba(15, 23, 42, 0.04); }
+    .controls { display:flex; gap:12px; flex-wrap:wrap; align-items:center; margin-bottom:10px; }
+    .upload { display:flex; gap:10px; align-items:center; flex-wrap:wrap; }
+    input[type=file] { display:none; }
+    .btn { background:var(--btn); color:var(--btnText); border:none; border-radius:10px; padding:12px 16px; cursor:pointer; font-size:14px; }
+    .btn.secondary { background:#fff; color:var(--text); border:1px solid var(--border); }
+    .hint { color:var(--muted); font-size:13px; }
+    .legend { display:flex; gap:18px; flex-wrap:wrap; margin:8px 0 10px; font-size:13px; color:var(--muted); }
+    .legend-item { display:flex; align-items:center; gap:8px; }
+    .dot { width:14px; height:14px; border-radius:3px; }
+    .line { width:20px; height:0; border-top:3px solid; }
+    canvas { width:100% !important; height:660px !important; }
+    .footer { display:flex; justify-content:space-between; gap:12px; flex-wrap:wrap; margin-top:12px; color:var(--muted); font-size:12px; }
+    .status { font-size:13px; color:var(--muted); margin-bottom:8px; }
+    .err { color:#b91c1c; }
+    .ok { color:#166534; }
+    .grid2 { display:grid; grid-template-columns: repeat(4, minmax(160px,1fr)); gap:10px; margin-top:10px; }
+    .card { border:1px solid var(--border); border-radius:12px; padding:10px 12px; }
+    .card .k { font-size:12px; color:var(--muted); margin-bottom:4px; }
+    .card .v { font-size:18px; font-weight:700; }
+    @media (max-width: 900px) { h1 { font-size:22px; } canvas { height:520px !important; } .grid2 { grid-template-columns: repeat(2, minmax(140px,1fr)); } }
+  </style>
+</head>
+<body>
+  <div class="wrap">
+    <div class="top">
+      <div>
+        <h1>S&amp;P 500 Real Return vs Inflation</h1>
+        <div class="sub">Загружай Excel с датой и значением индекса. Инфляция обновляется автоматически из интернета по серии FRED CPIAUCSL. Синие столбцы — положительная реальная доходность, красные — отрицательная.</div>
+      </div>
+      <div class="badge">Excel upload + FRED CPIAUCSL auto update</div>
+    </div>
+
+    <div class="panel">
+      <div class="controls">
+        <div class="upload">
+          <label class="btn" for="fileInput">Загрузить Excel</label>
+          <input id="fileInput" type="file" accept=".xlsx,.xls,.csv" />
+          <button id="useDefaultBtn" class="btn secondary">Использовать встроенные данные</button>
+        </div>
+        <div id="fileInfo" class="hint">Встроенные данные уже загружены. Можно заменить своим Excel.</div>
+      </div>
+      <div id="status" class="status">Загрузка инфляции…</div>
+      <div class="legend">
+        <div class="legend-item"><span class="dot" style="background: var(--blue);"></span><span>Real Return &gt;= 0%</span></div>
+        <div class="legend-item"><span class="dot" style="background: var(--red);"></span><span>Real Return &lt; 0%</span></div>
+        <div class="legend-item"><span class="line" style="border-color: var(--gold);"></span><span>S&amp;P 500 Nominal Return</span></div>
+        <div class="legend-item"><span class="line" style="border-color: var(--green);"></span><span>Inflation (CPI, Dec/Dec)</span></div>
+      </div>
+      <canvas id="chart"></canvas>
+      <div class="grid2">
+        <div class="card"><div class="k">Период графика</div><div id="periodValue" class="v">—</div></div>
+        <div class="card"><div class="k">Лет на графике</div><div id="countValue" class="v">—</div></div>
+        <div class="card"><div class="k">Источник S&amp;P</div><div id="sourceValue" class="v" style="font-size:15px">—</div></div>
+        <div class="card"><div class="k">Источник инфляции</div><div id="inflValue" class="v" style="font-size:15px">FRED CPIAUCSL</div></div>
+      </div>
+      <div class="footer">
+        <div>Формула реальной доходности: ((1 + SPX) / (1 + Inflation)) - 1</div>
+        <div>Для текущего неполного года инфляция Dec/Dec не строится до закрытия декабря.</div>
+      </div>
+    </div>
+  </div>
+
+  <script>
+    const defaultAnnual = [{"year":1962,"spReturn":-0.11076662908680879},{"year":1963,"spReturn":0.19668208645713992},{"year":1964,"spReturn":0.12355826594189279},{"year":1965,"spReturn":0.09735248723737544},{"year":1966,"spReturn":-0.12855283141678386},{"year":1967,"spReturn":0.20017417267978987},{"year":1968,"spReturn":0.08063677036725347},{"year":1969,"spReturn":-0.11421148850184792},{"year":1970,"spReturn":-0.009139784946210261},{"year":1971,"spReturn":0.12002194185408155},{"year":1972,"spReturn":0.1611094718206223},{"year":1973,"spReturn":-0.18094038623007713},{"year":1974,"spReturn":-0.29811629811630946},{"year":1975,"spReturn":0.2842090274811522},{"year":1976,"spReturn":0.18217821782178367},{"year":1977,"spReturn":-0.11121495327104047},{"year":1978,"spReturn":0.024408441696899708},{"year":1979,"spReturn":0.11588958957926976},{"year":1980,"spReturn":0.28366111951584916},{"year":1981,"spReturn":-0.10114419832770583},{"year":1982,"spReturn":0.1458367280430246},{"year":1983,"spReturn":0.19220760445280716},{"year":1984,"spReturn":0.019507437210449563},{"year":1985,"spReturn":0.27761988268731996},{"year":1986,"spReturn":0.15544634763109655},{"year":1987,"spReturn":0.002556299452238786},{"year":1988,"spReturn":0.08509806986013224},{"year":1989,"spReturn":0.28364389233953435},{"year":1990,"spReturn":-0.0819316633767897},{"year":1991,"spReturn":0.27765354571910517},{"year":1992,"spReturn":0.04421463835499395},{"year":1993,"spReturn":0.07136540806975744},{"year":1994,"spReturn":-0.013256273633545645},{"year":1995,"spReturn":0.3415739147480972},{"year":1996,"spReturn":0.1933368775473714},{"year":1997,"spReturn":0.31671212059533227},{"year":1998,"spReturn":0.2608713488677463},{"year":1999,"spReturn":0.19636837391090478},{"year":2000,"spReturn":-0.09254588810928865},{"year":2001,"spReturn":-0.10528571539892939},{"year":2002,"spReturn":-0.23803337750178233},{"year":2003,"spReturn":0.22319395399492548},{"year":2004,"spReturn":0.09330711147592119},{"year":2005,"spReturn":0.038441701051475485},{"year":2006,"spReturn":0.11782786885242524},{"year":2007,"spReturn":0.03653819003244707},{"year":2008,"spReturn":-0.37584648553028566},{"year":2009,"spReturn":0.1967160334835254},{"year":2010,"spReturn":0.11001862328883028},{"year":2011,"spReturn":-0.011235248331213699},{"year":2012,"spReturn":0.116775954144692},{"year":2013,"spReturn":0.26390503412148547},{"year":2014,"spReturn":0.12386592648392969},{"year":2015,"spReturn":-0.006928432611002955},{"year":2016,"spReturn":0.11237372432501402},{"year":2017,"spReturn":0.18415026002177637},{"year":2018,"spReturn":-0.07008702458275606},{"year":2019,"spReturn":0.28714796237493645},{"year":2020,"spReturn":0.15292904360455895},{"year":2021,"spReturn":0.2879304986961764},{"year":2022,"spReturn":-0.1995304968560816},{"year":2023,"spReturn":0.2472948166123552},{"year":2024,"spReturn":0.2401098078573345},{"year":2025,"spReturn":0.16647212684565083},{"year":2026,"spReturn":0.039015990446846116}];
+
+    const statusEl = document.getElementById('status');
+    const fileInfoEl = document.getElementById('fileInfo');
+    let currentAnnual = [...defaultAnnual];
+    let currentSource = 'Встроенные данные';
+    let chart;
+
+    function pct(v) { return v == null || Number.isNaN(v) ? null : +(v * 100).toFixed(2); }
+
+    async function loadCpi() {
+      const urls = [
+        'https://fred.stlouisfed.org/graph/fredgraph.csv?id=CPIAUCSL',
+        'https://fred.stlouisfed.org/graph/fredgraph.csv?cosd=1947-01-01&coed=2100-12-31&id=CPIAUCSL'
+      ];
+      let lastErr = null;
+      for (const url of urls) {
+        try {
+          const res = await fetch(url, { cache: 'no-store' });
+          if (!res.ok) throw new Error('HTTP ' + res.status);
+          const text = await res.text();
+          if (!/DATE|observation_date/i.test(text)) throw new Error('Unexpected CSV');
+          return parseCpiCsv(text);
+        } catch (e) {
+          lastErr = e;
+        }
+      }
+      throw lastErr || new Error('CPI fetch failed');
+    }
+
+    function parseCpiCsv(text) {
+      const lines = text.trim().split(/\r?\n/);
+      const map = new Map();
+      for (let i = 1; i < lines.length; i++) {
+        const line = lines[i].trim();
+        if (!line) continue;
+        const [dateRaw, valueRaw] = line.split(',');
+        const value = Number(valueRaw);
+        if (!dateRaw || Number.isNaN(value)) continue;
+        const [year, month] = dateRaw.split('-').map(Number);
+        if (!map.has(year)) map.set(year, {});
+        map.get(year)[month] = value;
+      }
+      const annualInf = new Map();
+      const years = Array.from(map.keys()).sort((a,b)=>a-b);
+      for (const year of years) {
+        const prev = map.get(year - 1);
+        const curr = map.get(year);
+        if (!curr || !prev || !curr[12] || !prev[12]) continue;
+        annualInf.set(year, curr[12] / prev[12] - 1);
+      }
+      return annualInf;
+    }
+
+    function buildMerged(spxAnnual, inflationMap) {
+      return spxAnnual
+        .map(row => {
+          const inf = inflationMap.get(row.year);
+          const real = inf == null ? null : ((1 + row.spReturn) / (1 + inf)) - 1;
+          return { year: row.year, nominal: row.spReturn, inflation: inf, real };
+        })
+        .filter(r => r.inflation != null && Number.isFinite(r.nominal));
+    }
+
+    function updateStats(rows) {
+      document.getElementById('periodValue').textContent = rows.length ? `${rows[0].year}–${rows[rows.length - 1].year}` : '—';
+      document.getElementById('countValue').textContent = rows.length ? String(rows.length) : '—';
+      document.getElementById('sourceValue').textContent = currentSource;
+    }
+
+    function render(rows) {
+      const ctx = document.getElementById('chart');
+      const labels = rows.map(r => String(r.year));
+      const real = rows.map(r => pct(r.real));
+      const nominal = rows.map(r => pct(r.nominal));
+      const inflation = rows.map(r => pct(r.inflation));
+      const colors = rows.map(r => (r.real >= 0 ? '#4a78c2' : '#d64b4b'));
+
+      if (chart) chart.destroy();
+      chart = new Chart(ctx, {
+        data: {
+          labels,
+          datasets: [
+            { type:'bar', label:'Real Return', data:real, backgroundColor:colors, borderWidth:0, barPercentage:0.9, categoryPercentage:1.0, yAxisID:'y', order:3 },
+            { type:'line', label:'Nominal S&P 500', data:nominal, borderColor:'#d5a73a', backgroundColor:'#d5a73a', pointRadius:0, pointHoverRadius:3, borderWidth:2, tension:0, yAxisID:'y', order:1 },
+            { type:'line', label:'Inflation', data:inflation, borderColor:'#86b44a', backgroundColor:'#86b44a', pointRadius:0, pointHoverRadius:3, borderWidth:2, tension:0, yAxisID:'y', order:2 }
+          ]
+        },
+        options: {
+          responsive:true,
+          maintainAspectRatio:false,
+          interaction:{ mode:'index', intersect:false },
+          plugins:{
+            legend:{ display:false },
+            tooltip:{ callbacks:{ label:(ctx)=> `${ctx.dataset.label}: ${Number(ctx.parsed.y).toFixed(2)}%` } }
+          },
+          scales:{
+            x:{ grid:{ display:false }, ticks:{ color:'#334155', maxRotation:0, autoSkip:true, maxTicksLimit:18 } },
+            y:{ ticks:{ color:'#334155', callback:(v)=> v + '%' }, grid:{ color:'rgba(15,23,42,0.10)' }, title:{ display:true, text:'Annual Return (%)', color:'#334155' } }
+          }
+        }
+      });
+      updateStats(rows);
+    }
+
+    function normalizeKey(v) {
+      return String(v || '').trim().toLowerCase().replace(/\s+/g,'');
+    }
+
+    function parseExcelRows(rows) {
+      if (!rows || !rows.length) throw new Error('Файл пустой');
+      const headers = Object.keys(rows[0]);
+      const headerMap = new Map(headers.map(h => [normalizeKey(h), h]));
+
+      const dateKey = headerMap.get('date') || headerMap.get('дата') || headers.find(h => /date|дата/i.test(h));
+      const valueKey = headerMap.get('value') || headerMap.get('close') || headerMap.get('adjclose') || headerMap.get('price') || headerMap.get('spx') || headerMap.get('index') || headerMap.get('значение') || headers.find(h => /value|close|price|spx|index|знач/i.test(h));
+      if (!dateKey || !valueKey) {
+        throw new Error('Нужны колонки с датой и значением. Пример: Date / Value');
+      }
+
+      const points = rows
+        .map(r => ({ date: excelDateToJS(r[dateKey]), value: toNumber(r[valueKey]) }))
+        .filter(p => p.date && Number.isFinite(p.value))
+        .sort((a,b) => a.date - b.date);
+      if (!points.length) throw new Error('Не удалось прочитать даты и значения');
+
+      const byYear = new Map();
+      for (const p of points) {
+        const y = p.date.getFullYear();
+        if (!byYear.has(y)) byYear.set(y, []);
+        byYear.get(y).push(p);
+      }
+      const annual = Array.from(byYear.entries()).map(([year, arr]) => ({
+        year,
+        spReturn: arr[arr.length - 1].value / arr[0].value - 1
+      })).filter(r => Number.isFinite(r.spReturn));
+      if (!annual.length) throw new Error('Не удалось собрать годовую доходность');
+      return annual;
+    }
+
+    function excelDateToJS(v) {
+      if (v instanceof Date && !isNaN(v)) return v;
+      if (typeof v === 'number') {
+        const parsed = XLSX.SSF.parse_date_code(v);
+        if (!parsed) return null;
+        return new Date(parsed.y, parsed.m - 1, parsed.d || 1);
+      }
+      const s = String(v || '').trim();
+      if (!s) return null;
+      if (/^\d{4}-\d{2}-\d{2}/.test(s)) {
+        const d = new Date(s);
+        return isNaN(d) ? null : d;
+      }
+      if (/^\d{2}\.\d{2}\.\d{4}$/.test(s)) {
+        const [dd, mm, yy] = s.split('.').map(Number);
+        return new Date(yy, mm - 1, dd);
+      }
+      if (/^\d{2}\/\d{2}\/\d{4}$/.test(s)) {
+        const [dd, mm, yy] = s.split('/').map(Number);
+        return new Date(yy, mm - 1, dd);
+      }
+      const d = new Date(s);
+      return isNaN(d) ? null : d;
+    }
+
+    function toNumber(v) {
+      if (typeof v === 'number') return v;
+      const s = String(v ?? '').trim().replace(/\s+/g,'').replace(',', '.');
+      const n = Number(s);
+      return Number.isFinite(n) ? n : NaN;
+    }
+
+    async function readWorkbook(file) {
+      const buffer = await file.arrayBuffer();
+      const wb = XLSX.read(buffer, { type:'array' });
+      const ws = wb.Sheets[wb.SheetNames[0]];
+      const rows = XLSX.utils.sheet_to_json(ws, { defval:'' });
+      return parseExcelRows(rows);
+    }
+
+    async function rebuild() {
+      statusEl.className = 'status';
+      statusEl.textContent = 'Загрузка инфляции…';
+      try {
+        const inflation = await loadCpi();
+        const rows = buildMerged(currentAnnual, inflation);
+        if (!rows.length) throw new Error('Нет пересечения между SPX и инфляцией');
+        render(rows);
+        statusEl.classList.add('ok');
+        statusEl.textContent = `Готово: ${rows[0].year}–${rows[rows.length - 1].year} | лет: ${rows.length}`;
+      } catch (e) {
+        console.error(e);
+        statusEl.classList.add('err');
+        statusEl.textContent = 'Не удалось загрузить инфляцию из интернета. Открой сайт онлайн или обнови страницу.';
+      }
+    }
+
+    document.getElementById('fileInput').addEventListener('change', async (e) => {
+      const file = e.target.files?.[0];
+      if (!file) return;
+      try {
+        currentAnnual = await readWorkbook(file);
+        currentSource = file.name;
+        fileInfoEl.textContent = `Файл загружен: ${file.name} | лет: ${currentAnnual.length}`;
+        await rebuild();
+      } catch (err) {
+        console.error(err);
+        statusEl.className = 'status err';
+        statusEl.textContent = 'Ошибка чтения Excel: ' + err.message;
+      }
+    });
+
+    document.getElementById('useDefaultBtn').addEventListener('click', async () => {
+      currentAnnual = [...defaultAnnual];
+      currentSource = 'Встроенные данные';
+      fileInfoEl.textContent = 'Встроенные данные уже загружены. Можно заменить своим Excel.';
+      await rebuild();
+    });
+
+    rebuild();
+  </script>
+</body>
+</html>
