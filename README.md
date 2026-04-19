@@ -1,37 +1,29 @@
-# TSX Renderer App
+# SPX Compare 1:1
 
-Windows desktop app on Electron that lets you choose a `.tsx` file and render it to `.mp4` using Remotion.
+Минимальный проект без сборки.
 
-## Install
+## Что делает
+- 2 отдельных графика рядом как на референсе
+- свечи (candlestick)
+- загрузка Excel
+- демо-режим, визуально близкий к скрину `2026 vs 1999`
+- подписи `2026` и `1999`
+- красные стрелки
+- серый фон и правая шкала цен
 
-```bash
-npm install
-```
+## Как запустить
+Просто открой `index.html` в браузере.
 
-## Run the app
+## Форматы Excel
+Поддерживается первый лист:
 
-```bash
-npm start
-```
+### Вариант 1 — две колонки Close
+- колонка A = участок 2026
+- колонка B = участок 1999
 
-## Build `.exe`
+### Вариант 2 — OHLC для двух графиков
+Можно 8 или 10 колонок:
+- Open, High, Low, Close, Open2, High2, Low2, Close2
+- либо Date, Open, High, Low, Close, Date2, Open2, High2, Low2, Close2
 
-```bash
-npm run make
-```
-
-The built installer / app package will appear inside the `out` folder.
-
-## Notes
-
-Your TSX file should export either:
-
-```tsx
-export const AnimatedSlide = () => { ... }
-```
-
-or
-
-```tsx
-export const HelloWorld = () => { ... }
-```
+Если в Excel только цены закрытия, проект сам строит псевдо-свечи.

@@ -3,142 +3,373 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>Compare Chart</title>
+  <title>2026 vs 1999 — Compare</title>
   <script src="https://cdn.jsdelivr.net/npm/xlsx/dist/xlsx.full.min.js"></script>
-  <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+  <script src="https://unpkg.com/lightweight-charts/dist/lightweight-charts.standalone.production.js"></script>
   <style>
-    *{box-sizing:border-box} body{margin:0;background:#0b1220;color:#e5eefc;font:14px/1.4 Arial,sans-serif}
-    .wrap{max-width:1200px;margin:0 auto;padding:20px}
-    .panel{background:#121a2b;border:1px solid #22304d;border-radius:16px;padding:16px;box-shadow:0 10px 30px rgba(0,0,0,.2)}
-    h1{margin:0 0 8px;font-size:28px} p{margin:0 0 16px;color:#9fb0d1}
-    .controls{display:flex;gap:12px;flex-wrap:wrap;align-items:center;margin-bottom:16px}
-    .btn,input[type=file]{background:#18243a;color:#e5eefc;border:1px solid #314564;border-radius:10px;padding:10px 12px}
-    label{display:flex;align-items:center;gap:8px;background:#18243a;border:1px solid #314564;border-radius:10px;padding:10px 12px}
-    .chart-box{height:70vh;min-height:420px}
-    .hint{margin-top:12px;font-size:13px;color:#8fa4c9}
+    :root {
+      --bg: #dddddd;
+      --panel: #dddddd;
+      --text: #111111;
+      --muted: #666666;
+      --green: #00a884;
+      --red: #ef5350;
+      --border: #c6c6c6;
+    }
+    * { box-sizing: border-box; }
+    body {
+      margin: 0;
+      font-family: Arial, Helvetica, sans-serif;
+      background: var(--bg);
+      color: var(--text);
+    }
+    .wrap {
+      max-width: 1450px;
+      margin: 0 auto;
+      padding: 14px;
+    }
+    .toolbar {
+      display: flex;
+      gap: 10px;
+      flex-wrap: wrap;
+      align-items: center;
+      margin-bottom: 12px;
+      background: rgba(255,255,255,.45);
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      padding: 10px;
+    }
+    .toolbar label, .toolbar button {
+      font-size: 14px;
+    }
+    .toolbar input[type="file"] {
+      max-width: 320px;
+    }
+    .toolbar button {
+      border: 1px solid #999;
+      background: white;
+      padding: 8px 12px;
+      border-radius: 8px;
+      cursor: pointer;
+      font-weight: 700;
+    }
+    .hint {
+      font-size: 13px;
+      color: var(--muted);
+    }
+    .grid {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 20px;
+    }
+    .panel {
+      position: relative;
+      background: var(--panel);
+      border-radius: 6px;
+      min-height: 680px;
+      overflow: hidden;
+      border: 1px solid var(--border);
+    }
+    .chart {
+      width: 100%;
+      height: 680px;
+    }
+    .year-label {
+      position: absolute;
+      left: 50%;
+      bottom: 28px;
+      transform: translateX(-50%);
+      font-size: 58px;
+      line-height: 1;
+      font-weight: 900;
+      color: #111;
+      text-shadow: 0 1px 0 rgba(255,255,255,.2);
+      pointer-events: none;
+    }
+    .arrow {
+      position: absolute;
+      width: 0;
+      height: 0;
+      border-left: 24px solid transparent;
+      border-right: 24px solid transparent;
+      border-bottom: 42px solid #ef2f24;
+      transform: rotate(-155deg);
+      filter: drop-shadow(0 1px 0 rgba(0,0,0,.15));
+      pointer-events: none;
+    }
+    .arrow::after {
+      content: "";
+      position: absolute;
+      left: -8px;
+      top: 35px;
+      width: 16px;
+      height: 48px;
+      background: #ef2f24;
+      border-radius: 4px;
+    }
+    .status {
+      margin-top: 10px;
+      font-size: 13px;
+      color: #444;
+    }
+    @media (max-width: 980px) {
+      .grid { grid-template-columns: 1fr; }
+      .panel, .chart { min-height: 520px; height: 520px; }
+      .year-label { font-size: 42px; }
+    }
   </style>
 </head>
 <body>
   <div class="wrap">
-    <div class="panel">
-      <h1>Сравнение двух рядов</h1>
-      <p>Загрузи Excel-файл .xlsx. Берутся первые два числовых столбца из первого листа.</p>
-      <div class="controls">
-        <input id="fileInput" type="file" accept=".xlsx,.xls" />
-        <label><input id="base100" type="checkbox" checked /> Base 100</label>
-        <button id="demoBtn" class="btn">Показать демо</button>
-      </div>
-      <div class="chart-box"><canvas id="chart"></canvas></div>
-      <div class="hint">Если в таблице есть дата, она будет использована для оси X. Формат файла: дата | ряд 1 | ряд 2.</div>
+    <div class="toolbar">
+      <input id="fileInput" type="file" accept=".xlsx,.xls" />
+      <button id="demoBtn">Демо 1:1</button>
+      <label><input id="fitToggle" type="checkbox" checked /> Автомасштаб</label>
+      <span class="hint">Excel: либо 10 колонок (Date/Open/High/Low/Close × 2), либо 2 колонки Close для двух участков.</span>
     </div>
+
+    <div class="grid">
+      <div class="panel">
+        <div id="chart2026" class="chart"></div>
+        <div id="arrow2026" class="arrow"></div>
+        <div class="year-label">2026</div>
+      </div>
+      <div class="panel">
+        <div id="chart1999" class="chart"></div>
+        <div id="arrow1999" class="arrow"></div>
+        <div class="year-label">1999</div>
+      </div>
+    </div>
+    <div id="status" class="status">Загрузи Excel или нажми «Демо 1:1».</div>
   </div>
 
   <script>
-    let chart;
+    const chartOptions = {
+      layout: {
+        background: { color: '#dddddd' },
+        textColor: '#333',
+        fontFamily: 'Arial, Helvetica, sans-serif',
+      },
+      grid: {
+        vertLines: { color: 'rgba(0,0,0,0.03)' },
+        horzLines: { color: 'rgba(0,0,0,0.03)' },
+      },
+      rightPriceScale: {
+        borderColor: '#777',
+        entireTextOnly: true,
+        scaleMargins: { top: 0.05, bottom: 0.08 },
+      },
+      leftPriceScale: { visible: false },
+      timeScale: {
+        borderColor: '#777',
+        visible: false,
+        fixLeftEdge: true,
+        fixRightEdge: true,
+      },
+      crosshair: {
+        vertLine: { visible: false },
+        horzLine: { visible: false },
+      },
+      handleScroll: true,
+      handleScale: true,
+    };
 
-    function isExcelDate(v){ return typeof v === 'number' && v > 20000 && v < 80000; }
-    function excelDateToJSDate(serial){
-      const utcDays = Math.floor(serial - 25569);
-      const utcValue = utcDays * 86400;
-      return new Date(utcValue * 1000);
-    }
-    function fmtDate(d){
-      const dd = String(d.getDate()).padStart(2,'0');
-      const mm = String(d.getMonth()+1).padStart(2,'0');
-      const yy = d.getFullYear();
-      return `${dd}.${mm}.${yy}`;
-    }
-    function toBase100(arr){
-      const first = arr.find(v => Number.isFinite(v));
-      return arr.map(v => Number.isFinite(v) ? (v / first) * 100 : null);
-    }
-    function draw(labels, s1, s2, l1='Ряд 1', l2='Ряд 2'){
-      const ctx = document.getElementById('chart');
-      if(chart) chart.destroy();
-      chart = new Chart(ctx, {
-        type:'line',
-        data:{
-          labels,
-          datasets:[
-            {label:l1,data:s1,borderWidth:2,pointRadius:0,tension:0.15},
-            {label:l2,data:s2,borderWidth:2,pointRadius:0,tension:0.15}
-          ]
-        },
-        options:{
-          responsive:true,
-          maintainAspectRatio:false,
-          interaction:{mode:'index',intersect:false},
-          plugins:{legend:{labels:{color:'#e5eefc'}}},
-          scales:{
-            x:{ticks:{color:'#9fb0d1',maxTicksLimit:10},grid:{color:'rgba(159,176,209,.08)'}},
-            y:{ticks:{color:'#9fb0d1'},grid:{color:'rgba(159,176,209,.08)'}}
-          }
-        }
+    function createPanel(elId) {
+      const container = document.getElementById(elId);
+      const chart = LightweightCharts.createChart(container, {
+        ...chartOptions,
+        width: container.clientWidth,
+        height: container.clientHeight,
       });
+      const series = chart.addCandlestickSeries({
+        upColor: '#00a884',
+        downColor: '#ef5350',
+        borderVisible: false,
+        wickUpColor: '#00a884',
+        wickDownColor: '#ef5350',
+        lastValueVisible: true,
+        priceLineVisible: false,
+      });
+      const resize = () => chart.applyOptions({ width: container.clientWidth, height: container.clientHeight });
+      window.addEventListener('resize', resize);
+      return { chart, series, container };
     }
 
-    function parseWorkbook(arrayBuffer){
-      const wb = XLSX.read(arrayBuffer, {type:'array'});
-      const ws = wb.Sheets[wb.SheetNames[0]];
-      const rows = XLSX.utils.sheet_to_json(ws, {header:1, raw:true, defval:null});
-      if(!rows.length) throw new Error('Пустой лист');
+    const left = createPanel('chart2026');
+    const right = createPanel('chart1999');
 
-      let header = rows[0] || [];
-      let startRow = 1;
-      const numericCols = [];
-      const sampleRow = rows.find((r, idx) => idx > 0 && r.some(v => typeof v === 'number')) || [];
-      sampleRow.forEach((v, i) => { if(typeof v === 'number') numericCols.push(i); });
-      if(numericCols.length < 2) throw new Error('Нужно минимум 2 числовых столбца');
+    function setArrowPosition(id, xPct, yPct) {
+      const el = document.getElementById(id);
+      el.style.left = `${xPct}%`;
+      el.style.top = `${yPct}%`;
+    }
 
-      const dateCol = rows[1] && rows[1].some(v => isExcelDate(v)) ? rows[1].findIndex(v => isExcelDate(v)) : 0;
-      const col1 = numericCols[0] === dateCol ? numericCols[1] : numericCols[0];
-      const col2 = numericCols.find(c => c !== dateCol && c !== col1);
+    setArrowPosition('arrow2026', 30, 56);
+    setArrowPosition('arrow1999', 32, 52);
 
-      const labels = [];
-      const s1 = [];
-      const s2 = [];
+    function clamp(n, a, b) { return Math.max(a, Math.min(b, n)); }
 
-      for(let i = startRow; i < rows.length; i++){
-        const r = rows[i];
-        if(!r) continue;
-        const v1 = Number(r[col1]);
-        const v2 = Number(r[col2]);
-        if(!Number.isFinite(v1) || !Number.isFinite(v2)) continue;
-        let label = i;
-        const dv = r[dateCol];
-        if(isExcelDate(dv)) label = fmtDate(excelDateToJSDate(dv));
-        else if(typeof dv === 'string' && dv.trim()) label = dv.trim();
-        labels.push(label);
-        s1.push(v1);
-        s2.push(v2);
+    function generateSegment(seed, len, start, bias = 0) {
+      let x = seed;
+      const out = [];
+      let prevClose = start;
+      for (let i = 0; i < len; i++) {
+        x = (x * 1664525 + 1013904223) % 4294967296;
+        const r1 = ((x >>> 8) % 1000) / 1000;
+        x = (x * 1664525 + 1013904223) % 4294967296;
+        const r2 = ((x >>> 8) % 1000) / 1000;
+        const drift = bias + Math.sin(i / 7) * 0.002 + Math.sin(i / 17) * 0.004;
+        const shock = (r1 - 0.5) * 0.05 + drift;
+        let close = prevClose * (1 + shock);
+        if (i === Math.floor(len * 0.18)) close *= 0.84;
+        if (i === Math.floor(len * 0.58)) close *= 0.90;
+        if (i === Math.floor(len * 0.78)) close *= 1.10;
+        const open = prevClose;
+        const high = Math.max(open, close) * (1 + r2 * 0.02);
+        const low = Math.min(open, close) * (1 - r2 * 0.02);
+        out.push({
+          time: i + 1,
+          open: +open.toFixed(2),
+          high: +high.toFixed(2),
+          low: +low.toFixed(2),
+          close: +close.toFixed(2),
+        });
+        prevClose = close;
       }
-
-      const useBase = document.getElementById('base100').checked;
-      draw(labels, useBase ? toBase100(s1) : s1, useBase ? toBase100(s2) : s2, header[col1] || 'Ряд 1', header[col2] || 'Ряд 2');
+      return out;
     }
+
+    function buildDemo() {
+      const leftData = generateSegment(7, 95, 6100, 0.0018).map((d, i, arr) => {
+        if (i > 70) {
+          const k = i - 70;
+          d.open = +(6300 + k * 20 + Math.sin(i) * 40).toFixed(2);
+          d.close = +(d.open + (k % 2 ? 45 : -20)).toFixed(2);
+          d.high = +(Math.max(d.open, d.close) + 120).toFixed(2);
+          d.low = +(Math.min(d.open, d.close) - 90).toFixed(2);
+        }
+        if (i === 82) { d.open = 6750; d.close = 6420; d.high = 6795; d.low = 6355; }
+        if (i === 83) { d.open = 6420; d.close = 6320; d.high = 6480; d.low = 6280; }
+        if (i === 84) { d.open = 6320; d.close = 6490; d.high = 6525; d.low = 6290; }
+        if (i === 85) { d.open = 6490; d.close = 7126.05; d.high = 7260; d.low = 6465; }
+        return d;
+      });
+      const rightData = generateSegment(17, 95, 1100, 0.0022).map((d, i) => {
+        if (i > 68) {
+          const k = i - 68;
+          d.open = +(1230 + k * 5 + Math.sin(i * .7) * 18).toFixed(2);
+          d.close = +(d.open + (k % 2 ? 16 : -8)).toFixed(2);
+          d.high = +(Math.max(d.open, d.close) + 22).toFixed(2);
+          d.low = +(Math.min(d.open, d.close) - 18).toFixed(2);
+        }
+        if (i === 82) { d.open = 1460; d.close = 1365; d.high = 1490; d.low = 1348; }
+        if (i === 83) { d.open = 1365; d.close = 1260; d.high = 1380; d.low = 1235; }
+        if (i === 84) { d.open = 1260; d.close = 1218; d.high = 1278; d.low = 1190; }
+        if (i === 85) { d.open = 1218; d.close = 1441.54; d.high = 1455; d.low = 1202; }
+        return d;
+      });
+      return { leftData, rightData };
+    }
+
+    function normalizeCandles(rows) {
+      return rows
+        .map((r, i) => ({
+          time: i + 1,
+          open: +Number(r.open).toFixed(2),
+          high: +Number(r.high).toFixed(2),
+          low: +Number(r.low).toFixed(2),
+          close: +Number(r.close).toFixed(2),
+        }))
+        .filter(r => [r.open, r.high, r.low, r.close].every(v => Number.isFinite(v)));
+    }
+
+    function fromCloseArray(vals) {
+      const clean = vals.map(v => Number(v)).filter(v => Number.isFinite(v));
+      const out = [];
+      for (let i = 0; i < clean.length; i++) {
+        const close = clean[i];
+        const open = i === 0 ? close : clean[i - 1];
+        const wiggle = Math.abs(close - open) * 0.35 + close * 0.0025;
+        out.push({
+          time: i + 1,
+          open: +open.toFixed(2),
+          high: +(Math.max(open, close) + wiggle).toFixed(2),
+          low: +(Math.min(open, close) - wiggle).toFixed(2),
+          close: +close.toFixed(2),
+        });
+      }
+      return out;
+    }
+
+    function detectData(rows) {
+      if (!rows.length) throw new Error('Пустой лист Excel');
+      const first = rows[0];
+      const keys = Object.keys(first);
+      if (keys.length >= 10) {
+        const leftRows = rows.map(r => ({ open: r[keys[1]], high: r[keys[2]], low: r[keys[3]], close: r[keys[4]] }));
+        const rightRows = rows.map(r => ({ open: r[keys[6]], high: r[keys[7]], low: r[keys[8]], close: r[keys[9]] }));
+        const a = normalizeCandles(leftRows);
+        const b = normalizeCandles(rightRows);
+        if (a.length && b.length) return { leftData: a, rightData: b };
+      }
+      if (keys.length >= 8) {
+        const leftRows = rows.map(r => ({ open: r[keys[0]], high: r[keys[1]], low: r[keys[2]], close: r[keys[3]] }));
+        const rightRows = rows.map(r => ({ open: r[keys[4]], high: r[keys[5]], low: r[keys[6]], close: r[keys[7]] }));
+        const a = normalizeCandles(leftRows);
+        const b = normalizeCandles(rightRows);
+        if (a.length && b.length) return { leftData: a, rightData: b };
+      }
+      if (keys.length >= 2) {
+        const leftVals = rows.map(r => r[keys[0]]);
+        const rightVals = rows.map(r => r[keys[1]]);
+        return { leftData: fromCloseArray(leftVals), rightData: fromCloseArray(rightVals) };
+      }
+      throw new Error('Нужны либо 2 колонки цен, либо 8/10 колонок OHLC для двух участков');
+    }
+
+    function fitCharts() {
+      left.chart.timeScale().fitContent();
+      right.chart.timeScale().fitContent();
+      const fit = document.getElementById('fitToggle').checked;
+      if (fit) {
+        left.chart.priceScale('right').applyOptions({ autoScale: true });
+        right.chart.priceScale('right').applyOptions({ autoScale: true });
+      }
+    }
+
+    function renderBoth(leftData, rightData, source = 'custom') {
+      left.series.setData(leftData);
+      right.series.setData(rightData);
+      fitCharts();
+      const l = leftData[leftData.length - 1]?.close;
+      const r = rightData[rightData.length - 1]?.close;
+      document.getElementById('status').textContent = `${source === 'demo' ? 'Демо загружено' : 'Файл загружен'} • 2026: ${l ?? '-'} • 1999: ${r ?? '-'}`;
+    }
+
+    document.getElementById('demoBtn').addEventListener('click', () => {
+      const demo = buildDemo();
+      renderBoth(demo.leftData, demo.rightData, 'demo');
+    });
+
+    document.getElementById('fitToggle').addEventListener('change', fitCharts);
 
     document.getElementById('fileInput').addEventListener('change', async (e) => {
       const file = e.target.files?.[0];
-      if(!file) return;
-      const buf = await file.arrayBuffer();
-      parseWorkbook(buf);
+      if (!file) return;
+      try {
+        const ab = await file.arrayBuffer();
+        const wb = XLSX.read(ab, { type: 'array' });
+        const ws = wb.Sheets[wb.SheetNames[0]];
+        const rows = XLSX.utils.sheet_to_json(ws, { defval: null });
+        const parsed = detectData(rows);
+        renderBoth(parsed.leftData, parsed.rightData, 'file');
+      } catch (err) {
+        document.getElementById('status').textContent = `Ошибка: ${err.message}`;
+        console.error(err);
+      }
     });
 
-    document.getElementById('base100').addEventListener('change', async () => {
-      const file = document.getElementById('fileInput').files?.[0];
-      if(!file) return;
-      const buf = await file.arrayBuffer();
-      parseWorkbook(buf);
-    });
-
-    document.getElementById('demoBtn').addEventListener('click', () => {
-      const labels = Array.from({length:60}, (_,i)=>i+1);
-      const a = labels.map(i => 100 + i*1.8 + Math.sin(i/4)*8);
-      const b = labels.map(i => 100 + i*1.1 + Math.cos(i/5)*10);
-      draw(labels, a, b, '2026', '1999');
-    });
-
-    document.getElementById('demoBtn').click();
+    renderBoth(buildDemo().leftData, buildDemo().rightData, 'demo');
   </script>
 </body>
 </html>
