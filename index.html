@@ -1,20 +1,21 @@
-<!doctype html>
+<!DOCTYPE html>
 <html lang="ru">
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>2026 vs 1999 — Compare</title>
-  <script src="https://cdn.jsdelivr.net/npm/xlsx/dist/xlsx.full.min.js"></script>
-  <script src="https://unpkg.com/lightweight-charts/dist/lightweight-charts.standalone.production.js"></script>
+  <title>S&P 500 Real Return vs Inflation</title>
+  <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.3"></script>
   <style>
     :root {
-      --bg: #dddddd;
-      --panel: #dddddd;
-      --text: #111111;
-      --muted: #666666;
-      --green: #00a884;
-      --red: #ef5350;
-      --border: #c6c6c6;
+      --bg: #ffffff;
+      --text: #0f172a;
+      --muted: #64748b;
+      --grid: rgba(15, 23, 42, 0.10);
+      --border: #dbe3ee;
+      --blue: #4a78c2;
+      --red: #d64b4b;
+      --green: #86b44a;
+      --gold: #d5a73a;
     }
     * { box-sizing: border-box; }
     body {
@@ -24,352 +25,265 @@
       color: var(--text);
     }
     .wrap {
-      max-width: 1450px;
+      max-width: 1380px;
       margin: 0 auto;
-      padding: 14px;
+      padding: 18px 20px 28px;
     }
-    .toolbar {
+    .top {
       display: flex;
-      gap: 10px;
-      flex-wrap: wrap;
-      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+      align-items: flex-start;
       margin-bottom: 12px;
-      background: rgba(255,255,255,.45);
-      border: 1px solid var(--border);
-      border-radius: 10px;
-      padding: 10px;
+      flex-wrap: wrap;
     }
-    .toolbar label, .toolbar button {
+    h1 {
+      margin: 0;
+      font-size: 28px;
+      line-height: 1.15;
+      font-weight: 700;
+      letter-spacing: 0.2px;
+    }
+    .sub {
+      margin-top: 6px;
+      color: var(--muted);
       font-size: 14px;
     }
-    .toolbar input[type="file"] {
-      max-width: 320px;
+    .badge {
+      border: 1px solid var(--border);
+      border-radius: 999px;
+      padding: 10px 14px;
+      font-size: 13px;
+      color: var(--muted);
+      white-space: nowrap;
     }
-    .toolbar button {
-      border: 1px solid #999;
-      background: white;
-      padding: 8px 12px;
-      border-radius: 8px;
-      cursor: pointer;
-      font-weight: 700;
+    .panel {
+      border: 1px solid var(--border);
+      border-radius: 16px;
+      padding: 12px 14px 10px;
+      box-shadow: 0 2px 10px rgba(15, 23, 42, 0.04);
     }
-    .hint {
+    .legend {
+      display: flex;
+      gap: 18px;
+      flex-wrap: wrap;
+      margin: 6px 0 10px;
       font-size: 13px;
       color: var(--muted);
     }
-    .grid {
-      display: grid;
-      grid-template-columns: 1fr 1fr;
-      gap: 20px;
+    .legend-item { display: flex; align-items: center; gap: 8px; }
+    .dot { width: 14px; height: 14px; border-radius: 3px; }
+    .line { width: 20px; height: 0; border-top: 3px solid; }
+    canvas { width: 100% !important; height: 660px !important; }
+    .footer {
+      display: flex;
+      justify-content: space-between;
+      gap: 12px;
+      flex-wrap: wrap;
+      margin-top: 12px;
+      color: var(--muted);
+      font-size: 12px;
     }
-    .panel {
-      position: relative;
-      background: var(--panel);
-      border-radius: 6px;
-      min-height: 680px;
-      overflow: hidden;
-      border: 1px solid var(--border);
-    }
-    .chart {
-      width: 100%;
-      height: 680px;
-    }
-    .year-label {
-      position: absolute;
-      left: 50%;
-      bottom: 28px;
-      transform: translateX(-50%);
-      font-size: 58px;
-      line-height: 1;
-      font-weight: 900;
-      color: #111;
-      text-shadow: 0 1px 0 rgba(255,255,255,.2);
-      pointer-events: none;
-    }
-    .arrow {
-      position: absolute;
-      width: 0;
-      height: 0;
-      border-left: 24px solid transparent;
-      border-right: 24px solid transparent;
-      border-bottom: 42px solid #ef2f24;
-      transform: rotate(-155deg);
-      filter: drop-shadow(0 1px 0 rgba(0,0,0,.15));
-      pointer-events: none;
-    }
-    .arrow::after {
-      content: "";
-      position: absolute;
-      left: -8px;
-      top: 35px;
-      width: 16px;
-      height: 48px;
-      background: #ef2f24;
-      border-radius: 4px;
-    }
-    .status {
-      margin-top: 10px;
-      font-size: 13px;
-      color: #444;
-    }
-    @media (max-width: 980px) {
-      .grid { grid-template-columns: 1fr; }
-      .panel, .chart { min-height: 520px; height: 520px; }
-      .year-label { font-size: 42px; }
+    .status { font-size: 13px; color: var(--muted); margin-bottom: 8px; }
+    .err { color: #b91c1c; }
+    @media (max-width: 900px) {
+      h1 { font-size: 22px; }
+      canvas { height: 520px !important; }
     }
   </style>
 </head>
 <body>
   <div class="wrap">
-    <div class="toolbar">
-      <input id="fileInput" type="file" accept=".xlsx,.xls" />
-      <button id="demoBtn">Демо 1:1</button>
-      <label><input id="fitToggle" type="checkbox" checked /> Автомасштаб</label>
-      <span class="hint">Excel: либо 10 колонок (Date/Open/High/Low/Close × 2), либо 2 колонки Close для двух участков.</span>
+    <div class="top">
+      <div>
+        <h1>S&amp;P 500 Real Return vs Inflation</h1>
+        <div class="sub">Годовая доходность S&amp;P 500 по твоим данным из Excel. Синие столбцы — положительная реальная доходность, красные — отрицательная после вычета инфляции.</div>
+      </div>
+      <div class="badge">Data: user SPX file + FRED CPIAUCSL</div>
     </div>
 
-    <div class="grid">
-      <div class="panel">
-        <div id="chart2026" class="chart"></div>
-        <div id="arrow2026" class="arrow"></div>
-        <div class="year-label">2026</div>
+    <div class="panel">
+      <div id="status" class="status">Загрузка инфляции…</div>
+      <div class="legend">
+        <div class="legend-item"><span class="dot" style="background: var(--blue);"></span><span>Real Return &gt;= 0%</span></div>
+        <div class="legend-item"><span class="dot" style="background: var(--red);"></span><span>Real Return &lt; 0%</span></div>
+        <div class="legend-item"><span class="line" style="border-color: var(--gold);"></span><span>S&amp;P 500 Nominal Return</span></div>
+        <div class="legend-item"><span class="line" style="border-color: var(--green);"></span><span>Inflation (CPI, Dec/Dec)</span></div>
       </div>
-      <div class="panel">
-        <div id="chart1999" class="chart"></div>
-        <div id="arrow1999" class="arrow"></div>
-        <div class="year-label">1999</div>
+      <canvas id="chart"></canvas>
+      <div class="footer">
+        <div>Период SPX в твоём файле: 1962–2026</div>
+        <div>Формула реальной доходности: ((1 + SPX) / (1 + Inflation)) - 1</div>
       </div>
     </div>
-    <div id="status" class="status">Загрузи Excel или нажми «Демо 1:1».</div>
   </div>
 
   <script>
-    const chartOptions = {
-      layout: {
-        background: { color: '#dddddd' },
-        textColor: '#333',
-        fontFamily: 'Arial, Helvetica, sans-serif',
-      },
-      grid: {
-        vertLines: { color: 'rgba(0,0,0,0.03)' },
-        horzLines: { color: 'rgba(0,0,0,0.03)' },
-      },
-      rightPriceScale: {
-        borderColor: '#777',
-        entireTextOnly: true,
-        scaleMargins: { top: 0.05, bottom: 0.08 },
-      },
-      leftPriceScale: { visible: false },
-      timeScale: {
-        borderColor: '#777',
-        visible: false,
-        fixLeftEdge: true,
-        fixRightEdge: true,
-      },
-      crosshair: {
-        vertLine: { visible: false },
-        horzLine: { visible: false },
-      },
-      handleScroll: true,
-      handleScale: true,
-    };
+    const spxAnnual = [{"year":1962,"start":99.175402,"end":88.190077,"spReturn":-0.11076662908680879},{"year":1963,"start":87.617051,"end":104.849755,"spReturn":0.19668208645713992},{"year":1964,"start":105.422781,"end":118.448637,"spReturn":0.12355826594189279},{"year":1965,"start":117.721873,"end":129.18239,"spReturn":0.09735248723737544},{"year":1966,"start":128.832984,"end":112.271139,"spReturn":-0.12855283141678386},{"year":1967,"start":112.34102,"end":134.828791,"spReturn":0.20017417267978987},{"year":1968,"start":134.325646,"end":145.157233,"spReturn":0.08063677036725347},{"year":1969,"start":145.255066,"end":128.665269,"spReturn":-0.11421148850184792},{"year":1970,"start":129.979036,"end":128.791055,"spReturn":-0.009139784946210261},{"year":1971,"start":127.393431,"end":142.683438,"spReturn":0.12002194185408155},{"year":1972,"start":142.096436,"end":164.989518,"spReturn":0.1611094718206223},{"year":1973,"start":166.457023,"end":136.338225,"spReturn":-0.18094038623007713},{"year":1974,"start":136.519916,"end":95.821104,"spReturn":-0.29811629811630946},{"year":1975,"start":98.155136,"end":126.051712,"spReturn":0.2842090274811522},{"year":1976,"start":127.044025,"end":150.188679,"spReturn":0.18217821782178367},{"year":1977,"start":149.545772,"end":132.914046,"spReturn":-0.11121495327104047},{"year":1978,"start":131.125087,"end":134.325646,"spReturn":0.024408441696899708},{"year":1979,"start":135.192173,"end":150.859539,"spReturn":0.11588958957926976},{"year":1980,"start":147.812718,"end":189.74144,"spReturn":0.28366111951584916},{"year":1981,"start":190.552061,"end":171.278826,"spReturn":-0.10114419832770583},{"year":1982,"start":171.544375,"end":196.561845,"spReturn":0.1458367280430246},{"year":1983,"start":193.34731,"end":230.510133,"spReturn":0.19220760445280716},{"year":1984,"start":229.266247,"end":233.738644,"spReturn":0.019507437210449563},{"year":1985,"start":231.125087,"end":295.290007,"spReturn":0.27761988268731996},{"year":1986,"start":292.928022,"end":338.462614,"spReturn":0.15544634763109655},{"year":1987,"start":344.444444,"end":345.324948,"spReturn":0.002556299452238786},{"year":1988,"start":357.707897,"end":388.148148,"spReturn":0.08509806986013224},{"year":1989,"start":384.779874,"end":493.920335,"spReturn":0.28364389233953435},{"year":1990,"start":502.711391,"end":461.52341,"spReturn":-0.0819316633767897},{"year":1991,"start":456.254368,"end":582.93501,"spReturn":0.27765354571910517},{"year":1992,"start":583.172607,"end":608.957372,"spReturn":0.04421463835499395},{"year":1993,"start":608.496157,"end":651.921733,"spReturn":0.07136540806975744},{"year":1994,"start":650.510133,"end":641.886792,"spReturn":-0.013256273633545645},{"year":1995,"start":641.663173,"end":860.838574,"spReturn":0.3415739147480972},{"year":1996,"start":867.54717,"end":1035.276031,"spReturn":0.1933368775473714},{"year":1997,"start":1030.062893,"end":1356.296296,"spReturn":0.31671212059533227},{"year":1998,"start":1362.739343,"end":1718.238994,"spReturn":0.2608713488677463},{"year":1999,"start":1716.422082,"end":2053.473096,"spReturn":0.19636837391090478},{"year":2000,"start":2033.780573,"end":1845.562544,"spReturn":-0.09254588810928865},{"year":2001,"start":1793.529001,"end":1604.696017,"spReturn":-0.10528571539892939},{"year":2002,"start":1613.794549,"end":1229.657582,"spReturn":-0.23803337750178233},{"year":2003,"start":1270.48218,"end":1554.046122,"spReturn":0.22319395399492548},{"year":2004,"start":1549.252271,"end":1693.808526,"spReturn":0.09330711147592119},{"year":2005,"start":1680.055905,"end":1744.640112,"spReturn":0.038441701051475485},{"year":2006,"start":1773.305381,"end":1982.250175,"spReturn":0.11782786885242524},{"year":2007,"start":1979.874214,"end":2052.215234,"spReturn":0.03653819003244707},{"year":2008,"start":2022.585604,"end":1262.403913,"spReturn":-0.37584648553028566},{"year":2009,"start":1302.30608,"end":1558.490566,"spReturn":0.1967160334835254},{"year":2010,"start":1583.49406,"end":1757.707897,"spReturn":0.11001862328883028},{"year":2011,"start":1777.624039,"end":1757.651992,"spReturn":-0.011235248331213699},{"year":2012,"start":1784.849755,"end":1993.277289,"spReturn":0.116775954144692},{"year":2013,"start":2043.913347,"end":2583.312369,"spReturn":0.26390503412148547},{"year":2014,"start":2560.419287,"end":2877.567994,"spReturn":0.12386592648392969},{"year":2015,"start":2876.589797,"end":2856.659539,"spReturn":-0.006928432611002955},{"year":2016,"start":2812.941999,"end":3129.042767,"spReturn":0.11237372432501402},{"year":2017,"start":3155.597624,"end":3736.701747,"spReturn":0.18415026002177637},{"year":2018,"start":3767.700908,"end":3503.633962,"spReturn":-0.07008702458275606},{"year":2019,"start":3508.078267,"end":4515.415793,"spReturn":0.28714796237493645},{"year":2020,"start":4553.249616,"end":5249.573725,"spReturn":0.15292904360455895},{"year":2021,"start":5172.1174,"end":6661.327743,"spReturn":0.2879304986961764},{"year":2022,"start":6703.787561,"end":5366.177498,"spReturn":-0.1995304968560816},{"year":2023,"start":5344.709993,"end":6666.429071,"spReturn":0.2472948166123552},{"year":2024,"start":6628.693222,"end":8220.307477,"spReturn":0.2401098078573345},{"year":2025,"start":8202.026555,"end":9567.43536,"spReturn":0.16647212684565083},{"year":2026,"start":9585.562544,"end":9959.55276,"spReturn":0.039015990446846116}];
 
-    function createPanel(elId) {
-      const container = document.getElementById(elId);
-      const chart = LightweightCharts.createChart(container, {
-        ...chartOptions,
-        width: container.clientWidth,
-        height: container.clientHeight,
-      });
-      const series = chart.addCandlestickSeries({
-        upColor: '#00a884',
-        downColor: '#ef5350',
-        borderVisible: false,
-        wickUpColor: '#00a884',
-        wickDownColor: '#ef5350',
-        lastValueVisible: true,
-        priceLineVisible: false,
-      });
-      const resize = () => chart.applyOptions({ width: container.clientWidth, height: container.clientHeight });
-      window.addEventListener('resize', resize);
-      return { chart, series, container };
-    }
+    function pct(v) { return v == null || Number.isNaN(v) ? null : +(v * 100).toFixed(2); }
 
-    const left = createPanel('chart2026');
-    const right = createPanel('chart1999');
-
-    function setArrowPosition(id, xPct, yPct) {
-      const el = document.getElementById(id);
-      el.style.left = `${xPct}%`;
-      el.style.top = `${yPct}%`;
-    }
-
-    setArrowPosition('arrow2026', 30, 56);
-    setArrowPosition('arrow1999', 32, 52);
-
-    function clamp(n, a, b) { return Math.max(a, Math.min(b, n)); }
-
-    function generateSegment(seed, len, start, bias = 0) {
-      let x = seed;
-      const out = [];
-      let prevClose = start;
-      for (let i = 0; i < len; i++) {
-        x = (x * 1664525 + 1013904223) % 4294967296;
-        const r1 = ((x >>> 8) % 1000) / 1000;
-        x = (x * 1664525 + 1013904223) % 4294967296;
-        const r2 = ((x >>> 8) % 1000) / 1000;
-        const drift = bias + Math.sin(i / 7) * 0.002 + Math.sin(i / 17) * 0.004;
-        const shock = (r1 - 0.5) * 0.05 + drift;
-        let close = prevClose * (1 + shock);
-        if (i === Math.floor(len * 0.18)) close *= 0.84;
-        if (i === Math.floor(len * 0.58)) close *= 0.90;
-        if (i === Math.floor(len * 0.78)) close *= 1.10;
-        const open = prevClose;
-        const high = Math.max(open, close) * (1 + r2 * 0.02);
-        const low = Math.min(open, close) * (1 - r2 * 0.02);
-        out.push({
-          time: i + 1,
-          open: +open.toFixed(2),
-          high: +high.toFixed(2),
-          low: +low.toFixed(2),
-          close: +close.toFixed(2),
-        });
-        prevClose = close;
-      }
-      return out;
-    }
-
-    function buildDemo() {
-      const leftData = generateSegment(7, 95, 6100, 0.0018).map((d, i, arr) => {
-        if (i > 70) {
-          const k = i - 70;
-          d.open = +(6300 + k * 20 + Math.sin(i) * 40).toFixed(2);
-          d.close = +(d.open + (k % 2 ? 45 : -20)).toFixed(2);
-          d.high = +(Math.max(d.open, d.close) + 120).toFixed(2);
-          d.low = +(Math.min(d.open, d.close) - 90).toFixed(2);
+    async function loadCpi() {
+      const urls = [
+        'https://fred.stlouisfed.org/graph/fredgraph.csv?id=CPIAUCSL',
+        'https://fred.stlouisfed.org/graph/fredgraph.csv?cosd=1947-01-01&coed=2026-12-31&id=CPIAUCSL'
+      ];
+      let lastErr = null;
+      for (const url of urls) {
+        try {
+          const res = await fetch(url, { cache: 'no-store' });
+          if (!res.ok) throw new Error('HTTP ' + res.status);
+          const text = await res.text();
+          if (!text.includes('DATE') && !text.includes('observation_date')) throw new Error('Unexpected CSV');
+          return parseCpiCsv(text);
+        } catch (e) {
+          lastErr = e;
         }
-        if (i === 82) { d.open = 6750; d.close = 6420; d.high = 6795; d.low = 6355; }
-        if (i === 83) { d.open = 6420; d.close = 6320; d.high = 6480; d.low = 6280; }
-        if (i === 84) { d.open = 6320; d.close = 6490; d.high = 6525; d.low = 6290; }
-        if (i === 85) { d.open = 6490; d.close = 7126.05; d.high = 7260; d.low = 6465; }
-        return d;
-      });
-      const rightData = generateSegment(17, 95, 1100, 0.0022).map((d, i) => {
-        if (i > 68) {
-          const k = i - 68;
-          d.open = +(1230 + k * 5 + Math.sin(i * .7) * 18).toFixed(2);
-          d.close = +(d.open + (k % 2 ? 16 : -8)).toFixed(2);
-          d.high = +(Math.max(d.open, d.close) + 22).toFixed(2);
-          d.low = +(Math.min(d.open, d.close) - 18).toFixed(2);
+      }
+      throw lastErr || new Error('CPI fetch failed');
+    }
+
+    function parseCpiCsv(text) {
+      const lines = text.trim().split(/?
+/);
+      const map = new Map();
+      for (let i = 1; i < lines.length; i++) {
+        const line = lines[i].trim();
+        if (!line) continue;
+        const [dateRaw, valueRaw] = line.split(',');
+        const value = Number(valueRaw);
+        if (!dateRaw || Number.isNaN(value)) continue;
+        const [year, month] = dateRaw.split('-').map(Number);
+        if (!map.has(year)) map.set(year, {});
+        map.get(year)[month] = value;
+      }
+      const annualInf = new Map();
+      const years = Array.from(map.keys()).sort((a,b)=>a-b);
+      for (const year of years) {
+        const prev = map.get(year - 1);
+        const curr = map.get(year);
+        if (!curr || !prev) continue;
+        const currDec = curr[12] ?? curr[Math.max(...Object.keys(curr).map(Number))];
+        const prevDec = prev[12] ?? prev[Math.max(...Object.keys(prev).map(Number))];
+        if (currDec && prevDec) annualInf.set(year, currDec / prevDec - 1);
+      }
+      return annualInf;
+    }
+
+    function buildMerged(inflationMap) {
+      return spxAnnual.map(row => {
+        const inf = inflationMap.get(row.year);
+        const real = inf == null ? null : ((1 + row.spReturn) / (1 + inf)) - 1;
+        return {
+          year: row.year,
+          nominal: row.spReturn,
+          inflation: inf,
+          real,
+        };
+      }).filter(r => r.inflation != null);
+    }
+
+    function render(rows) {
+      const ctx = document.getElementById('chart');
+      const labels = rows.map(r => String(r.year));
+      const real = rows.map(r => pct(r.real));
+      const nominal = rows.map(r => pct(r.nominal));
+      const inflation = rows.map(r => pct(r.inflation));
+      const colors = rows.map(r => (r.real >= 0 ? '#4a78c2' : '#d64b4b'));
+
+      new Chart(ctx, {
+        data: {
+          labels,
+          datasets: [
+            {
+              type: 'bar',
+              label: 'Real Return',
+              data: real,
+              backgroundColor: colors,
+              borderWidth: 0,
+              barPercentage: 0.9,
+              categoryPercentage: 1.0,
+              yAxisID: 'y',
+              order: 3
+            },
+            {
+              type: 'line',
+              label: 'Nominal S&P 500',
+              data: nominal,
+              borderColor: '#d5a73a',
+              backgroundColor: '#d5a73a',
+              pointRadius: 0,
+              pointHoverRadius: 3,
+              borderWidth: 2,
+              tension: 0,
+              yAxisID: 'y',
+              order: 1
+            },
+            {
+              type: 'line',
+              label: 'Inflation',
+              data: inflation,
+              borderColor: '#86b44a',
+              backgroundColor: '#86b44a',
+              pointRadius: 0,
+              pointHoverRadius: 3,
+              borderWidth: 2,
+              tension: 0,
+              yAxisID: 'y',
+              order: 2
+            }
+          ]
+        },
+        options: {
+          responsive: true,
+          maintainAspectRatio: false,
+          interaction: { mode: 'index', intersect: false },
+          plugins: {
+            legend: { display: false },
+            tooltip: {
+              callbacks: {
+                label: (ctx) => `${ctx.dataset.label}: ${Number(ctx.parsed.y).toFixed(2)}%`
+              }
+            }
+          },
+          scales: {
+            x: {
+              grid: { display: false },
+              ticks: {
+                color: '#334155',
+                maxRotation: 0,
+                autoSkip: true,
+                maxTicksLimit: 18
+              }
+            },
+            y: {
+              min: -45,
+              max: 45,
+              ticks: {
+                color: '#334155',
+                callback: (v) => v + '%'
+              },
+              grid: { color: 'rgba(15,23,42,0.10)' },
+              title: { display: true, text: 'Annual Return (%)', color: '#334155' }
+            }
+          }
         }
-        if (i === 82) { d.open = 1460; d.close = 1365; d.high = 1490; d.low = 1348; }
-        if (i === 83) { d.open = 1365; d.close = 1260; d.high = 1380; d.low = 1235; }
-        if (i === 84) { d.open = 1260; d.close = 1218; d.high = 1278; d.low = 1190; }
-        if (i === 85) { d.open = 1218; d.close = 1441.54; d.high = 1455; d.low = 1202; }
-        return d;
       });
-      return { leftData, rightData };
     }
 
-    function normalizeCandles(rows) {
-      return rows
-        .map((r, i) => ({
-          time: i + 1,
-          open: +Number(r.open).toFixed(2),
-          high: +Number(r.high).toFixed(2),
-          low: +Number(r.low).toFixed(2),
-          close: +Number(r.close).toFixed(2),
-        }))
-        .filter(r => [r.open, r.high, r.low, r.close].every(v => Number.isFinite(v)));
-    }
-
-    function fromCloseArray(vals) {
-      const clean = vals.map(v => Number(v)).filter(v => Number.isFinite(v));
-      const out = [];
-      for (let i = 0; i < clean.length; i++) {
-        const close = clean[i];
-        const open = i === 0 ? close : clean[i - 1];
-        const wiggle = Math.abs(close - open) * 0.35 + close * 0.0025;
-        out.push({
-          time: i + 1,
-          open: +open.toFixed(2),
-          high: +(Math.max(open, close) + wiggle).toFixed(2),
-          low: +(Math.min(open, close) - wiggle).toFixed(2),
-          close: +close.toFixed(2),
-        });
-      }
-      return out;
-    }
-
-    function detectData(rows) {
-      if (!rows.length) throw new Error('Пустой лист Excel');
-      const first = rows[0];
-      const keys = Object.keys(first);
-      if (keys.length >= 10) {
-        const leftRows = rows.map(r => ({ open: r[keys[1]], high: r[keys[2]], low: r[keys[3]], close: r[keys[4]] }));
-        const rightRows = rows.map(r => ({ open: r[keys[6]], high: r[keys[7]], low: r[keys[8]], close: r[keys[9]] }));
-        const a = normalizeCandles(leftRows);
-        const b = normalizeCandles(rightRows);
-        if (a.length && b.length) return { leftData: a, rightData: b };
-      }
-      if (keys.length >= 8) {
-        const leftRows = rows.map(r => ({ open: r[keys[0]], high: r[keys[1]], low: r[keys[2]], close: r[keys[3]] }));
-        const rightRows = rows.map(r => ({ open: r[keys[4]], high: r[keys[5]], low: r[keys[6]], close: r[keys[7]] }));
-        const a = normalizeCandles(leftRows);
-        const b = normalizeCandles(rightRows);
-        if (a.length && b.length) return { leftData: a, rightData: b };
-      }
-      if (keys.length >= 2) {
-        const leftVals = rows.map(r => r[keys[0]]);
-        const rightVals = rows.map(r => r[keys[1]]);
-        return { leftData: fromCloseArray(leftVals), rightData: fromCloseArray(rightVals) };
-      }
-      throw new Error('Нужны либо 2 колонки цен, либо 8/10 колонок OHLC для двух участков');
-    }
-
-    function fitCharts() {
-      left.chart.timeScale().fitContent();
-      right.chart.timeScale().fitContent();
-      const fit = document.getElementById('fitToggle').checked;
-      if (fit) {
-        left.chart.priceScale('right').applyOptions({ autoScale: true });
-        right.chart.priceScale('right').applyOptions({ autoScale: true });
-      }
-    }
-
-    function renderBoth(leftData, rightData, source = 'custom') {
-      left.series.setData(leftData);
-      right.series.setData(rightData);
-      fitCharts();
-      const l = leftData[leftData.length - 1]?.close;
-      const r = rightData[rightData.length - 1]?.close;
-      document.getElementById('status').textContent = `${source === 'demo' ? 'Демо загружено' : 'Файл загружен'} • 2026: ${l ?? '-'} • 1999: ${r ?? '-'}`;
-    }
-
-    document.getElementById('demoBtn').addEventListener('click', () => {
-      const demo = buildDemo();
-      renderBoth(demo.leftData, demo.rightData, 'demo');
-    });
-
-    document.getElementById('fitToggle').addEventListener('change', fitCharts);
-
-    document.getElementById('fileInput').addEventListener('change', async (e) => {
-      const file = e.target.files?.[0];
-      if (!file) return;
+    (async function init() {
+      const status = document.getElementById('status');
       try {
-        const ab = await file.arrayBuffer();
-        const wb = XLSX.read(ab, { type: 'array' });
-        const ws = wb.Sheets[wb.SheetNames[0]];
-        const rows = XLSX.utils.sheet_to_json(ws, { defval: null });
-        const parsed = detectData(rows);
-        renderBoth(parsed.leftData, parsed.rightData, 'file');
-      } catch (err) {
-        document.getElementById('status').textContent = `Ошибка: ${err.message}`;
-        console.error(err);
+        const inflation = await loadCpi();
+        const rows = buildMerged(inflation);
+        render(rows);
+        status.textContent = `Готово: ${rows[0].year}–${rows[rows.length - 1].year} | лет: ${rows.length}`;
+      } catch (e) {
+        console.error(e);
+        status.classList.add('err');
+        status.textContent = 'Не удалось загрузить CPI с FRED. Открой сайт онлайн или обнови страницу. SPX из твоего Excel уже встроен в проект.';
       }
-    });
-
-    renderBoth(buildDemo().leftData, buildDemo().rightData, 'demo');
+    })();
   </script>
 </body>
 </html>
