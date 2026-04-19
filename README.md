@@ -1,25 +1,37 @@
-# VidTSX Full Project
+# TSX Renderer App
 
-Полный рабочий проект Remotion для рендера TSX в MP4.
+Windows desktop app on Electron that lets you choose a `.tsx` file and render it to `.mp4` using Remotion.
 
-## Запуск
+## Install
 
 ```bash
 npm install
-npm run dev
 ```
 
-## Рендер в MP4
+## Run the app
 
 ```bash
-npm run render
+npm start
 ```
 
-Готовое видео будет сохранено в `out/video.mp4`.
+## Build `.exe`
 
-## Что внутри
+```bash
+npm run make
+```
 
-- `src/AnimatedSlide.tsx` — ваш исходный TSX-файл
-- `src/Root.tsx` — подключение композиции
-- `src/index.ts` — точка входа Remotion
-- `remotion.config.ts` — базовая конфигурация
+The built installer / app package will appear inside the `out` folder.
+
+## Notes
+
+Your TSX file should export either:
+
+```tsx
+export const AnimatedSlide = () => { ... }
+```
+
+or
+
+```tsx
+export const HelloWorld = () => { ... }
+```

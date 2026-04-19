@@ -1,21 +1,20 @@
 {
-  "name": "vidtsx-full-project",
+  "name": "tsx-renderer-app",
   "version": "1.0.0",
-  "private": true,
-  "description": "Full Remotion project for rendering TSX to MP4",
+  "description": "Desktop app to render TSX files to MP4 using Electron + Remotion",
+  "main": "main.js",
   "scripts": {
-    "dev": "remotion studio",
-    "render": "remotion render src/index.ts AVCBlue out/video.mp4",
-    "upgrade": "remotion upgrade"
-  },
-  "dependencies": {
-    "react": "18.2.0",
-    "react-dom": "18.2.0",
-    "remotion": "4.0.340"
+    "start": "electron .",
+    "package": "electron-forge package",
+    "make": "electron-forge make"
   },
   "devDependencies": {
-    "typescript": "5.4.5",
-    "@types/react": "18.2.66",
-    "@types/react-dom": "18.2.22"
+    "@electron-forge/cli": "^7.8.1",
+    "@electron-forge/maker-squirrel": "^7.8.1",
+    "@electron-forge/maker-zip": "^7.8.1",
+    "electron": "^35.3.0"
+  },
+  "dependencies": {
+    "fs-extra": "^11.3.0"
   }
 }
