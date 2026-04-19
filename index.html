@@ -1,0 +1,144 @@
+<!doctype html>
+<html lang="ru">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Compare Chart</title>
+  <script src="https://cdn.jsdelivr.net/npm/xlsx/dist/xlsx.full.min.js"></script>
+  <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+  <style>
+    *{box-sizing:border-box} body{margin:0;background:#0b1220;color:#e5eefc;font:14px/1.4 Arial,sans-serif}
+    .wrap{max-width:1200px;margin:0 auto;padding:20px}
+    .panel{background:#121a2b;border:1px solid #22304d;border-radius:16px;padding:16px;box-shadow:0 10px 30px rgba(0,0,0,.2)}
+    h1{margin:0 0 8px;font-size:28px} p{margin:0 0 16px;color:#9fb0d1}
+    .controls{display:flex;gap:12px;flex-wrap:wrap;align-items:center;margin-bottom:16px}
+    .btn,input[type=file]{background:#18243a;color:#e5eefc;border:1px solid #314564;border-radius:10px;padding:10px 12px}
+    label{display:flex;align-items:center;gap:8px;background:#18243a;border:1px solid #314564;border-radius:10px;padding:10px 12px}
+    .chart-box{height:70vh;min-height:420px}
+    .hint{margin-top:12px;font-size:13px;color:#8fa4c9}
+  </style>
+</head>
+<body>
+  <div class="wrap">
+    <div class="panel">
+      <h1>Сравнение двух рядов</h1>
+      <p>Загрузи Excel-файл .xlsx. Берутся первые два числовых столбца из первого листа.</p>
+      <div class="controls">
+        <input id="fileInput" type="file" accept=".xlsx,.xls" />
+        <label><input id="base100" type="checkbox" checked /> Base 100</label>
+        <button id="demoBtn" class="btn">Показать демо</button>
+      </div>
+      <div class="chart-box"><canvas id="chart"></canvas></div>
+      <div class="hint">Если в таблице есть дата, она будет использована для оси X. Формат файла: дата | ряд 1 | ряд 2.</div>
+    </div>
+  </div>
+
+  <script>
+    let chart;
+
+    function isExcelDate(v){ return typeof v === 'number' && v > 20000 && v < 80000; }
+    function excelDateToJSDate(serial){
+      const utcDays = Math.floor(serial - 25569);
+      const utcValue = utcDays * 86400;
+      return new Date(utcValue * 1000);
+    }
+    function fmtDate(d){
+      const dd = String(d.getDate()).padStart(2,'0');
+      const mm = String(d.getMonth()+1).padStart(2,'0');
+      const yy = d.getFullYear();
+      return `${dd}.${mm}.${yy}`;
+    }
+    function toBase100(arr){
+      const first = arr.find(v => Number.isFinite(v));
+      return arr.map(v => Number.isFinite(v) ? (v / first) * 100 : null);
+    }
+    function draw(labels, s1, s2, l1='Ряд 1', l2='Ряд 2'){
+      const ctx = document.getElementById('chart');
+      if(chart) chart.destroy();
+      chart = new Chart(ctx, {
+        type:'line',
+        data:{
+          labels,
+          datasets:[
+            {label:l1,data:s1,borderWidth:2,pointRadius:0,tension:0.15},
+            {label:l2,data:s2,borderWidth:2,pointRadius:0,tension:0.15}
+          ]
+        },
+        options:{
+          responsive:true,
+          maintainAspectRatio:false,
+          interaction:{mode:'index',intersect:false},
+          plugins:{legend:{labels:{color:'#e5eefc'}}},
+          scales:{
+            x:{ticks:{color:'#9fb0d1',maxTicksLimit:10},grid:{color:'rgba(159,176,209,.08)'}},
+            y:{ticks:{color:'#9fb0d1'},grid:{color:'rgba(159,176,209,.08)'}}
+          }
+        }
+      });
+    }
+
+    function parseWorkbook(arrayBuffer){
+      const wb = XLSX.read(arrayBuffer, {type:'array'});
+      const ws = wb.Sheets[wb.SheetNames[0]];
+      const rows = XLSX.utils.sheet_to_json(ws, {header:1, raw:true, defval:null});
+      if(!rows.length) throw new Error('Пустой лист');
+
+      let header = rows[0] || [];
+      let startRow = 1;
+      const numericCols = [];
+      const sampleRow = rows.find((r, idx) => idx > 0 && r.some(v => typeof v === 'number')) || [];
+      sampleRow.forEach((v, i) => { if(typeof v === 'number') numericCols.push(i); });
+      if(numericCols.length < 2) throw new Error('Нужно минимум 2 числовых столбца');
+
+      const dateCol = rows[1] && rows[1].some(v => isExcelDate(v)) ? rows[1].findIndex(v => isExcelDate(v)) : 0;
+      const col1 = numericCols[0] === dateCol ? numericCols[1] : numericCols[0];
+      const col2 = numericCols.find(c => c !== dateCol && c !== col1);
+
+      const labels = [];
+      const s1 = [];
+      const s2 = [];
+
+      for(let i = startRow; i < rows.length; i++){
+        const r = rows[i];
+        if(!r) continue;
+        const v1 = Number(r[col1]);
+        const v2 = Number(r[col2]);
+        if(!Number.isFinite(v1) || !Number.isFinite(v2)) continue;
+        let label = i;
+        const dv = r[dateCol];
+        if(isExcelDate(dv)) label = fmtDate(excelDateToJSDate(dv));
+        else if(typeof dv === 'string' && dv.trim()) label = dv.trim();
+        labels.push(label);
+        s1.push(v1);
+        s2.push(v2);
+      }
+
+      const useBase = document.getElementById('base100').checked;
+      draw(labels, useBase ? toBase100(s1) : s1, useBase ? toBase100(s2) : s2, header[col1] || 'Ряд 1', header[col2] || 'Ряд 2');
+    }
+
+    document.getElementById('fileInput').addEventListener('change', async (e) => {
+      const file = e.target.files?.[0];
+      if(!file) return;
+      const buf = await file.arrayBuffer();
+      parseWorkbook(buf);
+    });
+
+    document.getElementById('base100').addEventListener('change', async () => {
+      const file = document.getElementById('fileInput').files?.[0];
+      if(!file) return;
+      const buf = await file.arrayBuffer();
+      parseWorkbook(buf);
+    });
+
+    document.getElementById('demoBtn').addEventListener('click', () => {
+      const labels = Array.from({length:60}, (_,i)=>i+1);
+      const a = labels.map(i => 100 + i*1.8 + Math.sin(i/4)*8);
+      const b = labels.map(i => 100 + i*1.1 + Math.cos(i/5)*10);
+      draw(labels, a, b, '2026', '1999');
+    });
+
+    document.getElementById('demoBtn').click();
+  </script>
+</body>
+</html>
